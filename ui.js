@@ -43,12 +43,35 @@ const rows=tracks.map(({name,id})=>{
 });
 const player=new Transport(refresh,fail);
 const draw=createWinter($('village'));
-let key='',nextFrame,rendering=false,previousClock=-1,previousState='';
+let key='',chipKey='',nextFrame,rendering=false,previousClock=-1,previousState='';
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+// Verified active ranges (s) in the full song (gaps > 2.5 s) so silent soloed parts explain when they play.
+const partRanges={
+  kick:[[0.4,262]],snare:[[1,261.5]],hats:[[0.4,262]],
+  bells:[[54.3,77.5],[144.3,167.8],[180,262]],
+  bass:[[0.4,262]],keys:[[0.4,262]],pad:[[18.3,262.3]],
+  hook:[[36.4,74.3],[115.8,119.5],[126.3,127.8],[130.8,136.8],[139.8,195],[205.8,209.5],[216,217.5],[220.5,226.5],[229.5,262]],
+  voice:[[4.5,53.3],[72.3,150],[159.8,259.5]],
+  choir:[[36.2,54.3],[108.3,144],[198,243.5],[247.3,252.8]]
+};
+function silentNote(soloIds,t){
+  let inNow=false,first=true,nextAt=Infinity;
+  for(const id of soloIds){
+    const ranges=partRanges[id]||[];
+    if(ranges.some(([a,b])=>t>=a-.4&&t<=b+.4)){inNow=true;break}
+    if(ranges.length&&t>ranges[0][0])first=false;
+    const next=ranges.find(([a])=>a>t);
+    if(next&&next[0]<nextAt)nextAt=next[0];
+  }
+  if(inNow)return '';
+  const many=soloIds.length>1;
+  if(Number.isFinite(nextAt))return (many?(first?'first sound at ':'next sound at '):(first?'enters at ':'next at '))+clock(nextAt);
+  return 'done for this song';
+}
 const guideChapters=showcase.filter(c=>c.chapter).map(c=>({time:c.at,name:c.chapter}));
 function partsList(){return player.guide?guideChapters:chapters}
 function markers(){
-  $('marks').replaceChildren();$('ticks').replaceChildren();
+  chipKey='';$('marks').replaceChildren();$('ticks').replaceChildren();
   const list=partsList();
   for(const [i,c] of list.entries()){
     const x=100*c.time/player.duration;
@@ -81,25 +104,29 @@ function visual(t,live) {
     const displayGain=Math.max(0,(tail-.13)/.87);
     for(const id of ids)levels[id]=Math.min(1,levels[id]*trimFor(c,id)**.81)*displayGain;
   }
-  const identity=[index,c.at,guide,live,[...player.mute].join(),[...player.solo].join()].join('|');
+  const solo=player.solo.size,endedGuide=guide&&player.guideEnded&&!live;
+  const note=!guide&&solo>0?silentNote([...player.solo],t):'';
+  const identity=[index,c.at,guide,live,endedGuide,note,[...player.mute].join(),[...player.solo].join()].join('|');
   if(key!==identity) {
     key=identity;
-    const solo=player.solo.size;
     $('mode').textContent=guide?(c.active.length===ids.length?'FULL MIX':c.active.length===1?'SOLO':c.active.length+' PARTS')
       :solo?solo+' SOLO':player.mute.size?player.mute.size+' MUTED':'FULL MIX';
     $('tag').hidden=!(guide||solo>0);
     $('tagtext').textContent=guide?c.label:tracks.filter(v=>active[v.id]).map(v=>v.name).join(' + ');
     if(!guide&&solo>3)$('tagtext').textContent=solo+' parts soloed';
-    $('tag').classList.toggle('opening',guide&&c===showcase[0]);
+    if(note)$('tagtext').textContent=solo>1?solo+' parts · '+note:$('tagtext').textContent+' · '+note;
+    $('tag').classList.toggle('opening',guide&&c===showcase[0]&&!endedGuide);
     const soloIndex=guide&&c.active.length===1?showcase.indexOf(c):0;
-    $('where').textContent=soloIndex?'Solo · '+c.label:(list[index]?.name||'Intro');
+    $('where').textContent=endedGuide?'Done':soloIndex?'Solo · '+c.label:(list[index]?.name||'Intro');
     if(guide){
       const chorus=c===showcase.at(-3)||c===showcase.at(-2);
-      $('studio').dataset.cue=soloIndex?'solo':chorus?'chorus':c===showcase[0]?'intro':c===showcase.at(-1)?'outro':'build';
-      $('mode').textContent=chorus?'CHORUS':soloIndex?'SOLO':c===showcase[0]?'INTRO':c===showcase.at(-1)?'ENDING':'BUILD';
-      $('tagtext').textContent=soloIndex?(c.active[0]==='bells'?'Only the sleigh bells':c.label+' solo'):c.label;
+      $('studio').dataset.cue=endedGuide?'done':soloIndex?'solo':chorus?'chorus':c===showcase[0]?'intro':c===showcase.at(-1)?'outro':'build';
+      $('mode').textContent=endedGuide?'DONE':chorus?'CHORUS':soloIndex?'SOLO':c===showcase[0]?'INTRO':c===showcase.at(-1)?'ENDING':'BUILD';
+      $('tagtext').textContent=endedGuide?'Mix complete · press Full song':soloIndex?(c.active[0]==='bells'?'Only the sleigh bells':c.label+' solo'):c.label;
     }
     for(const el of $('marks').children)el.classList.toggle('on',Number(el.dataset.loc)===index);
+    const strip=$('marks'),chip=strip.children[index],spot=guide+'|'+index;
+    if(chip&&spot!==chipKey){chipKey=spot;if(strip.scrollWidth>strip.clientWidth+1)strip.scrollTo({left:chip.offsetLeft-(strip.clientWidth-chip.offsetWidth)/2,behavior:'smooth'})}
     for(const {id,row,buttons} of rows){
       row.classList.toggle('off',!active[id]);
       const focus=guide?c.active.length<ids.length&&active[id]:player.solo.has(id);
@@ -174,7 +201,7 @@ $('clear').onclick=()=>{if(player.guide)player.switchMode(false,true);else playe
 $('seek').oninput=ev=>{
   const position=Number(ev.target.value);
   if(player.playing||player.busy){player.seekAfter=true;player.pause()}
-  player.offset=position;visual(position,false);
+  player.guideEnded=false;player.offset=position;visual(position,false);
 };
 $('seek').onchange=()=>{if(player.seekAfter){player.seekAfter=false;player.play()}else player.seek(player.offset)};
 let oldVol=.85;
@@ -195,4 +222,6 @@ window.addEventListener('keydown',e=>{
   }
 });
 const ro=new ResizeObserver(size);ro.observe($('village'));
+// After a rotation or window resize the section chips line up again with the current section.
+window.addEventListener('resize',()=>{chipKey=''});
 size();frame();

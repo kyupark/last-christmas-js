@@ -147,7 +147,7 @@ export class Transport {
     this.parts=new Parts();
     this.update=update;this.fail=fail;
     this.volume=.85;this.mute=new Set();this.solo=new Set();
-    this.serial=0;this.state='paused';this.offset=0;this.list=song;
+    this.serial=0;this.state='paused';this.offset=0;this.list=song;this.guideEnded=false;
     this.parts.get(0).catch(fail);
   }
   get playing(){return this.state==='playing'}
@@ -178,7 +178,7 @@ export class Transport {
   }
   clear(){this.mute.clear();this.solo.clear();this.manual()}
   switchMode(on,stay=false){
-    const pos=stay?sourceAt(this.list,this.time):0,resume=this.playing||this.busy;
+    const pos=stay?sourceAt(this.list,this.time):0,resume=this.playing||this.busy||(!on&&!stay&&this.guideEnded);
     this.halt();this.list=on?showcase:song;
     this.offset=pos;this.clear();
     if(resume||on)this.play();
@@ -192,7 +192,7 @@ export class Transport {
   halt(){
     this.offset=this.time;
     this.serial++;clearInterval(this.timer);
-    this.state='paused';this.rack?.stop();this.rack=null;
+    this.state='paused';this.guideEnded=false;this.rack?.stop();this.rack=null;
   }
   pause(){this.halt();this.update()}
   stop(){this.halt();this.offset=0;this.update()}
@@ -206,7 +206,7 @@ export class Transport {
     if(this.playing||this.busy)return;
     const serial=++this.serial;
     if(this.offset>=this.duration-.02)this.offset=0;
-    this.state='loading';this.update();
+    this.state='loading';this.guideEnded=false;this.update();
     try{
       const ctx=await this.resume();
       const playhead=this.offset;
@@ -222,7 +222,7 @@ export class Transport {
       const pump=()=>{
         if(serial!==this.serial)return;
         const t=this.time;
-        if(t>=this.duration){this.stop();return}
+        if(t>=this.duration){const finished=this.guide;this.stop();this.guideEnded=finished;this.update();return}
         while(k<chunks.length&&chunks[k].at<t+9) {
           const s=chunks[k++];
           this.parts.get(s.block).then(row=>{
