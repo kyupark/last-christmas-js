@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c272d">
+<title>Last Christmas · December Studio</title>
+<link rel="icon" href="./flake.svg">
+<link rel="preload" as="font" href="./fonts/title.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="studio">
+  <header>
+    <div class="brand">
+      <img src="./flake.svg" alt="">
+      <div class="title"><h1>Last Christmas</h1><span class="artist">WHAM! <b>✦</b> 1984</span></div>
+    </div>
+    <div class="credits">
+      <strong>Rebuilt in JavaScript</strong>
+      <span>10 SYNTHESIZED PARTS &nbsp;·&nbsp; NO SAMPLES</span>
+    </div>
+    <button id="tour" aria-pressed="false" title="Hear the parts one by one">
+      <svg viewBox="0 0 24 24"><path d="M3 10v4m4-9v14m5-17v20m5-16v12m4-10v6"/></svg><span>Build the mix</span>
+    </button>
+  </header>
+  <div id="middle">
+    <section class="scene" aria-label="The tree lights up with each instrument">
+      <canvas id="village" width="1260" height="710"></canvas>
+      <div class="tag" id="tag" hidden><span class="tinylight"></span><span id="tagtext"></span></div>
+    </section>
+    <section class="mixer" aria-label="Instrument mixer">
+      <div id="mixheader">
+        <span class="mixword">MIXER</span><span class="mode" id="mode">FULL MIX</span>
+        <button id="clear" title="Clear all mutes and solos">Reset</button>
+      </div>
+      <div id="tracks"></div>
+    </section>
+  </div>
+  <footer>
+    <div class="transport">
+      <button id="play" aria-label="Play" title="Play or pause (Space)">
+        <svg id="triangle" viewBox="0 0 24 24"><path d="M6.5 3.7Q6.5 2 8.2 3L21 11q1.4 1 0 2L8.2 21Q6.5 22 6.5 20.3Z"/></svg>
+        <svg hidden id="pause" viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg>
+      </button>
+      <button id="stop" aria-label="Stop" title="Stop and rewind"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+    </div>
+    <div class="timeline">
+      <div class="row"><span id="elapsed">0:00</span><span class="current" id="where">Intro</span><span id="total">4:27</span></div>
+      <div id="rail"><div id="progress"></div><div id="ticks"></div>
+        <input type="range" min="0" max="267.5" step=".01" value="0" id="seek" aria-label="Playback position">
+      </div>
+      <nav id="marks" aria-label="Song sections"></nav>
+    </div>
+    <div class="volume">
+      <button id="sound" aria-label="Mute all audio" title="Toggle volume">
+        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+      </button>
+      <input type="range" id="volume" min="0" max="1" step=".01" value=".85" aria-label="Volume">
+    </div>
+  </footer>
+  <div id="notice" role="status" hidden></div>
+</main>
+<script type="module" src="./ui.js"></script>
+</body>
+</html>
